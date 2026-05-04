@@ -22,6 +22,7 @@ app/Plugin/JsDelivery
 - Global plugin config only stores `NODE_BIN` and `DEFAULT_TIMEOUT`
 - Script storage is per commodity
 - Debug log file: `app/Plugin/JsDelivery/runtime.log`
+- If the hook still does not fire, save any plugin config once and check `lifecycle_*` entries in the log
 - If your current `acg-faka` build does not return commodity `id` after creating a new commodity, save the commodity first, then reopen it once to bind the cached script draft
 
 ## Script Example

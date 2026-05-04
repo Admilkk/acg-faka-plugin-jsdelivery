@@ -7,9 +7,32 @@ use App\Consts\Hook as HookPoint;
 use App\Plugin\JsDelivery\Service\JsDeliveryService;
 use App\Util\Plugin as PluginLogger;
 use Kernel\Annotation\Hook;
+use Kernel\Annotation\Plugin as PluginState;
 
 class Main
 {
+    #[PluginState(state: PluginState::START)]
+    public function onStart(): void
+    {
+        JsDeliveryService::trace("lifecycle_start", JsDeliveryService::diagnoseHookState());
+    }
+
+    #[PluginState(state: PluginState::STOP)]
+    public function onStop(): void
+    {
+        JsDeliveryService::trace("lifecycle_stop", JsDeliveryService::diagnoseHookState());
+    }
+
+    #[PluginState(state: PluginState::SAVE_CONFIG)]
+    public function onSaveConfig(string $pluginName, array $map): void
+    {
+        JsDeliveryService::trace("lifecycle_save_config", [
+            "plugin" => $pluginName,
+            "map_keys" => array_keys($map),
+            "diagnose" => JsDeliveryService::diagnoseHookState()
+        ]);
+    }
+
     #[Hook(point: HookPoint::HACK_SUBMIT_TAB)]
     public function commodityTab()
     {

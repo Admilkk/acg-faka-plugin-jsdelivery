@@ -3,10 +3,12 @@ declare(strict_types=1);
 
 namespace App\Plugin\JsDelivery\Service;
 
+use App\Consts\Hook as HookPoint;
 use App\Model\Commodity;
 use App\Model\Order;
 use App\Util\Plugin as PluginStore;
 use Kernel\Exception\JSONException;
+use Kernel\Plugin\Hook as HookStore;
 
 class JsDeliveryService
 {
@@ -387,5 +389,33 @@ class JsDeliveryService
     {
         $json = json_encode($context, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         return $json === false ? "{}" : $json;
+    }
+
+    public static function diagnoseHookState(): array
+    {
+        $configPath = BASE_PATH . "/app/Plugin/" . self::PLUGIN_NAME . "/Config/Config.php";
+        $hookCachePath = BASE_PATH . "/runtime/plugin/hook";
+        $namespace = "App\\Plugin\\JsDelivery\\Hook\\Main";
+
+        try {
+            $hookStore = HookStore::inst();
+            $registered = [
+                "commodityTab" => $hookStore->exist(self::PLUGIN_NAME, HookPoint::HACK_SUBMIT_TAB, $namespace, "commodityTab"),
+                "commodityFooter" => $hookStore->exist(self::PLUGIN_NAME, HookPoint::ADMIN_VIEW_COMMODITY_FOOTER, $namespace, "commodityFooter"),
+                "orderPayAfter" => $hookStore->exist(self::PLUGIN_NAME, HookPoint::USER_API_ORDER_PAY_AFTER, $namespace, "orderPayAfter")
+            ];
+        } catch (\Throwable $e) {
+            $registered = [
+                "error" => $e->getMessage()
+            ];
+        }
+
+        return [
+            "config_exists" => file_exists($configPath),
+            "config_writable" => is_writable($configPath),
+            "hook_cache_exists" => file_exists($hookCachePath),
+            "hook_cache_writable" => file_exists($hookCachePath) ? is_writable($hookCachePath) : is_writable(dirname($hookCachePath)),
+            "hook_registered" => $registered
+        ];
     }
 }
