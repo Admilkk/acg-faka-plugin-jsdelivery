@@ -19,11 +19,18 @@ class JsDeliveryService
     public static function getCommodityConfig(int $commodityId): array
     {
         $config = PluginStore::getCache(self::PLUGIN_NAME, self::DB_NAME, (string)$commodityId) ?? [];
-        return [
+        $payload = [
             "enabled" => (int)($config["enabled"] ?? 0),
             "timeout" => (string)($config["timeout"] ?? ""),
             "script" => (string)($config["script"] ?? "")
         ];
+        self::trace("commodity_config_read", [
+            "commodity_id" => $commodityId,
+            "enabled" => $payload["enabled"],
+            "timeout" => $payload["timeout"],
+            "script_length" => strlen($payload["script"])
+        ]);
+        return $payload;
     }
 
     /**
@@ -31,10 +38,17 @@ class JsDeliveryService
      */
     public static function saveCommodityConfig(int $commodityId, array $config): void
     {
-        PluginStore::setCache(self::PLUGIN_NAME, self::DB_NAME, (string)$commodityId, [
+        $payload = [
             "enabled" => (int)($config["enabled"] ?? 0),
             "timeout" => (string)($config["timeout"] ?? ""),
             "script" => (string)($config["script"] ?? "")
+        ];
+        PluginStore::setCache(self::PLUGIN_NAME, self::DB_NAME, (string)$commodityId, $payload);
+        self::trace("commodity_config_saved", [
+            "commodity_id" => $commodityId,
+            "enabled" => $payload["enabled"],
+            "timeout" => $payload["timeout"],
+            "script_length" => strlen($payload["script"])
         ]);
     }
 
@@ -45,18 +59,40 @@ class JsDeliveryService
     {
         $config = self::getCommodityConfig((int)$commodity->id);
         if ((int)$config["enabled"] !== 1) {
+            self::trace("order_skip", [
+                "trade_no" => (string)$order->trade_no,
+                "commodity_id" => (int)$commodity->id,
+                "reason" => "commodity_not_enabled"
+            ]);
             return null;
         }
 
         $script = trim((string)$config["script"]);
         if ($script === "") {
+            self::trace("order_skip", [
+                "trade_no" => (string)$order->trade_no,
+                "commodity_id" => (int)$commodity->id,
+                "reason" => "empty_script"
+            ]);
             return null;
         }
 
         $timeout = self::resolveTimeout($config);
         $context = self::buildContext($commodity, $order, $pay);
+        self::trace("order_execute_begin", [
+            "trade_no" => (string)$order->trade_no,
+            "commodity_id" => (int)$commodity->id,
+            "timeout" => $timeout,
+            "script_hash" => md5($script)
+        ]);
         $result = self::runNodeScript($script, $context, $timeout);
-        return self::normalizeResult($result, $order);
+        $normalized = self::normalizeResult($result, $order);
+        self::trace("order_execute_end", [
+            "trade_no" => (string)$order->trade_no,
+            "commodity_id" => (int)$commodity->id,
+            "result" => $normalized
+        ]);
+        return $normalized;
     }
 
     private static function buildContext(Commodity $commodity, Order $order, mixed $pay): array
@@ -205,6 +241,11 @@ class JsDeliveryService
             $scriptPath,
             $payloadPath
         ];
+        self::trace("node_process_spawn", [
+            "command" => $command,
+            "timeout" => $timeout,
+            "script_hash" => $scriptHash
+        ]);
 
         $descriptors = [
             1 => ["pipe", "w"],
@@ -270,6 +311,12 @@ class JsDeliveryService
 
         $response = json_decode(trim($stdout), true);
         if (is_array($response) && ($response["ok"] ?? false) === true) {
+            self::trace("node_process_success", [
+                "script_hash" => $scriptHash,
+                "stdout" => trim($stdout),
+                "stderr" => trim($stderr),
+                "exit_code" => $exitCode
+            ]);
             return $response["result"] ?? null;
         }
 
@@ -283,6 +330,14 @@ class JsDeliveryService
         } elseif ($exitCode !== 0) {
             $message = "Node.js exited with code {$exitCode}";
         }
+
+        self::trace("node_process_error", [
+            "script_hash" => $scriptHash,
+            "stdout" => trim($stdout),
+            "stderr" => trim($stderr),
+            "exit_code" => $exitCode,
+            "message" => $message
+        ]);
 
         throw new \RuntimeException($message);
     }
@@ -304,5 +359,33 @@ class JsDeliveryService
 
         $decoded = json_decode($json, true);
         return is_array($decoded) ? $decoded : [];
+    }
+
+    public static function trace(string $event, array $context = []): void
+    {
+        try {
+            if (!self::isDebugLogEnabled()) {
+                return;
+            }
+
+            PluginStore::log(self::PLUGIN_NAME, $event . " " . self::stringify($context));
+        } catch (\Throwable) {
+        }
+    }
+
+    private static function isDebugLogEnabled(): bool
+    {
+        try {
+            $config = PluginStore::getConfig(self::PLUGIN_NAME);
+            return (int)($config["DEBUG_LOG"] ?? 1) === 1;
+        } catch (\Throwable) {
+            return true;
+        }
+    }
+
+    private static function stringify(array $context): string
+    {
+        $json = json_encode($context, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        return $json === false ? "{}" : $json;
     }
 }

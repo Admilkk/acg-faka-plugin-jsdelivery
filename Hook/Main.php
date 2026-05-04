@@ -4,17 +4,19 @@ declare(strict_types=1);
 namespace App\Plugin\JsDelivery\Hook;
 
 use App\Consts\Hook as HookPoint;
-use App\Model\Commodity;
-use App\Model\Order;
 use App\Plugin\JsDelivery\Service\JsDeliveryService;
 use App\Util\Plugin as PluginLogger;
 use Kernel\Annotation\Hook;
 
 class Main
 {
-    #[Hook(HookPoint::HACK_SUBMIT_TAB)]
-    public function commodityTab(): array
+    #[Hook(point: HookPoint::HACK_SUBMIT_TAB)]
+    public function commodityTab()
     {
+        JsDeliveryService::trace("hook_hit", [
+            "hook" => "HACK_SUBMIT_TAB"
+        ]);
+
         return [
             "submit" => "/admin/api/commodity/save",
             "code" => json_encode([
@@ -47,16 +49,24 @@ class Main
         ];
     }
 
-    #[Hook(HookPoint::ADMIN_VIEW_COMMODITY_FOOTER)]
-    public function commodityFooter(): string
+    #[Hook(point: HookPoint::ADMIN_VIEW_COMMODITY_FOOTER)]
+    public function commodityFooter()
     {
+        JsDeliveryService::trace("hook_hit", [
+            "hook" => "ADMIN_VIEW_COMMODITY_FOOTER"
+        ]);
         return '<script src="' . Plugin("JsDelivery", "Static/admin.js", DEBUG) . '"></script>';
     }
 
-    #[Hook(HookPoint::USER_API_ORDER_PAY_AFTER)]
-    public function orderPayAfter(Commodity $commodity, Order $order, mixed $pay): void
+    #[Hook(point: HookPoint::USER_API_ORDER_PAY_AFTER)]
+    public function orderPayAfter($commodity, $order, $pay)
     {
         try {
+            JsDeliveryService::trace("hook_hit", [
+                "hook" => "USER_API_ORDER_PAY_AFTER",
+                "trade_no" => (string)$order->trade_no,
+                "commodity_id" => (int)$commodity->id
+            ]);
             $result = JsDeliveryService::executeForOrder($commodity, $order, $pay);
             if ($result === null) {
                 return;
