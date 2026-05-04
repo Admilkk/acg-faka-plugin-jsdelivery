@@ -160,17 +160,16 @@
           script: pluginPayload.script
         }, () => {
           layer.close(index);
-          if (!res.msg || res.msg === "success") {
-            message.alert("您提交的数据已被系统存储(｡•ᴗ-)_", "success");
-          } else {
-            message.alert(res.msg, "success");
-          }
+          const successMessage = !res.msg || res.msg === "success"
+            ? "JS delivery configuration saved."
+            : res.msg;
+          message.alert(successMessage, "success");
 
           if (typeof originalDone === "function") {
             originalDone(res, data);
           }
         }, (error) => {
-          message.alert(error.msg || "脚本发货配置保存失败", "error");
+          message.alert(error.msg || "Failed to save JS delivery configuration.", "error");
         });
       }, (error) => {
         message.alert(error.msg, "error");

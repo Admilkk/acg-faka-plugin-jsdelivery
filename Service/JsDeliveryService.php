@@ -199,20 +199,20 @@ class JsDeliveryService
 
         file_put_contents($payloadPath, json_encode($context, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
         $runnerPath = BASE_PATH . "/app/Plugin/" . self::PLUGIN_NAME . "/Runner/execute.cjs";
-        $command = sprintf(
-            "%s %s %s %s",
-            escapeshellarg(self::getNodeBin()),
-            escapeshellarg($runnerPath),
-            escapeshellarg($scriptPath),
-            escapeshellarg($payloadPath)
-        );
+        $command = [
+            self::getNodeBin(),
+            $runnerPath,
+            $scriptPath,
+            $payloadPath
+        ];
 
         $descriptors = [
             1 => ["pipe", "w"],
             2 => ["pipe", "w"]
         ];
+        $options = DIRECTORY_SEPARATOR === "\\" ? ["bypass_shell" => true] : [];
 
-        $process = proc_open($command, $descriptors, $pipes, BASE_PATH);
+        $process = proc_open($command, $descriptors, $pipes, BASE_PATH, null, $options);
         if (!is_resource($process)) {
             unlink($payloadPath);
             throw new \RuntimeException("Unable to start Node.js process");
@@ -244,6 +244,9 @@ class JsDeliveryService
 
                 usleep(100000);
             }
+
+            $stdout .= stream_get_contents($pipes[1]);
+            $stderr .= stream_get_contents($pipes[2]);
 
             fclose($pipes[1]);
             fclose($pipes[2]);

@@ -1,19 +1,33 @@
 # JS Script Delivery
 
-这个插件给商品增加一个“脚本发货”页签。
+这个插件给商品增加一个“脚本发货”能力。
 
 启用后：
 
-1. 商品保存时会自动切换成主系统的“手动发货”模式，避免先消耗本地卡密。
-2. 用户支付成功后，插件会调用 `Node.js` 执行你写的 JS。
-3. 脚本可以读取订单来源控件，也就是商品 `widget` 保存到订单里的内容。
+1. 每个商品都可以单独保存一份 JS 脚本。
+2. 用户支付成功后，插件会调用 `Node.js` 执行该商品对应的脚本。
+3. 脚本可以读取订单来源信息，也就是商品 `widget` 保存到订单里的内容。
 
 ## 服务器要求
 
 - 服务器必须安装 `Node.js`
-- 插件配置里的 `Node命令` 要能直接执行，例如：
+- 插件配置里的 `Node Command` 必须可执行，例如：
   - `node`
+  - `/usr/bin/node`
   - `C:\Program Files\nodejs\node.exe`
+
+## 配置说明
+
+全局插件配置只保存两项：
+
+- `NODE_BIN`：Node.js 命令或绝对路径
+- `DEFAULT_TIMEOUT`：默认超时秒数
+
+每个商品单独保存三项：
+
+- 是否启用脚本发货
+- 当前商品脚本超时
+- 当前商品 JS 脚本内容
 
 ## 脚本格式
 
@@ -56,14 +70,14 @@ module.exports = async (context) => {
 context.widget_values
 ```
 
-它是把来源信息控件里的值拍平后的对象，方便直接读取。
+它会把来源信息控件里的值拍平成一个普通对象，方便直接读取。
 
-例如商品控件里有：
+例如商品来源信息里有：
 
 - `account`
 - `server`
 
-那么脚本里可以直接这样用：
+那么脚本里可以直接这样写：
 
 ```js
 module.exports = async (context) => {
@@ -95,7 +109,7 @@ module.exports = async (context) => {
 - `action: "reply"`：同样会回填内容，并标记为已发货
 - `action: "pending"`：保留待处理状态
 
-如果返回：
+例如：
 
 ```js
 {
@@ -104,9 +118,9 @@ module.exports = async (context) => {
 }
 ```
 
-订单会保留待处理状态。
+订单会保持待处理状态。
 
-## 示例：按来源信息发不同内容
+## 示例：按来源信息返回不同结果
 
 ```js
 module.exports = async (context) => {
@@ -115,14 +129,14 @@ module.exports = async (context) => {
   if (channel === "a") {
     return {
       action: "deliver",
-      secret: "渠道A发货结果"
+      secret: "渠道 A 发货结果"
     };
   }
 
   if (channel === "b") {
     return {
       action: "deliver",
-      secret: "渠道B发货结果"
+      secret: "渠道 B 发货结果"
     };
   }
 
@@ -131,4 +145,12 @@ module.exports = async (context) => {
     secret: "未匹配到渠道规则，请人工处理"
   };
 };
+```
+
+## 本地伪流程验证
+
+如果要在站点目录里做一次本地验证，可以执行：
+
+```bash
+php app/Plugin/JsDelivery/tools/pseudo_validate.php
 ```

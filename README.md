@@ -34,3 +34,17 @@ module.exports = async (context) => {
   };
 };
 ```
+
+## Pseudo Validation
+
+Run a local pseudo-flow validation without booting the full site:
+
+```bash
+php app/Plugin/JsDelivery/tools/pseudo_validate.php
+```
+
+Optional:
+
+```bash
+JSDELIVERY_NODE_BIN=/usr/bin/node php app/Plugin/JsDelivery/tools/pseudo_validate.php
+```

@@ -6,5 +6,5 @@ return [
     "AUTHOR" => "Admilkk",
     "WEB_SITE" => "https://github.com/Admilkk",
     "DESCRIPTION" => "Per-product Node.js delivery script plugin.",
-    "VERSION" => "1.0.1"
+    "VERSION" => "1.0.2"
 ];
